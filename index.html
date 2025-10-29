@@ -1,0 +1,1959 @@
+<!-- 
+# TalkTalkTalk
+#
+# is an easy-installable small chat room, with chat history. 
+# 
+# author:  Joseph Ernest (twitter: @JosephErnest)
+# url:     http://github.com/josephernest/talktalktalk
+# license: MIT license
+ -->
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>zybercomms</title>
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />    
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<script>
+// Ensure FullStory namespace is set before any FullStory script runs to avoid conflicts
+try { window._fs_namespace = window._fs_namespace || 'FS'; } catch(e) {}
+// Guard document.cookie access in sandboxed iframes — accessing cookies in sandbox without allow-same-origin throws
+try {
+  if (typeof document !== 'undefined' && typeof Object.getOwnPropertyDescriptor === 'function') {
+    var desc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+    if (desc && desc.get) {
+      var origGet = desc.get;
+      Object.defineProperty(document, 'cookie', {
+        get: function() {
+          try { return origGet.call(document); } catch(e) { return ''; }
+        }
+      });
+    }
+  }
+} catch(e) {}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/stockfish@11.0.0/src/stockfish.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chess.js@0.12.0/chess.min.js"></script>
+<style type="text/css">
+:root {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #f1f5f9;
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --text-muted: #94a3b8;
+    --accent-primary: #3b82f6;
+    --accent-secondary: #e0e7ff;
+    --accent-hover: #2563eb;
+    --border-light: #e2e8f0;
+    --border-medium: #cbd5e1;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    --radius-sm: 0.375rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+}
+
+* { 
+    margin: 0; 
+    padding: 0; 
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.5;
+}
+
+html { 
+    overflow-y: scroll; 
+}
+
+/* Input Bar Styling */
+#input-container {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border-light);
+    padding: 1rem;
+    box-shadow: var(--shadow-lg);
+    z-index: 100;
+}
+
+#input-wrapper {
+    max-width: 75%;
+    margin: 0 auto;
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-end;
+}
+
+#writing {
+    flex: 1;
+    min-height: 2.5rem;
+    max-height: 8rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-lg);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.875rem;
+    resize: none;
+    outline: none;
+    transition: all 0.2s ease;
+    box-shadow: var(--shadow-sm);
+}
+
+#writing:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-secondary);
+}
+
+#writing::placeholder {
+    color: var(--text-muted);
+}
+
+#send-button {
+    min-width: 2.5rem;
+    height: 2.5rem;
+    background: var(--accent-primary);
+    color: white;
+    border: none;
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    transition: all 0.2s ease;
+    box-shadow: var(--shadow-sm);
+}
+
+#send-button:hover:not(:disabled) {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+}
+
+#send-button:disabled {
+    background: var(--text-muted);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: var(--shadow-sm);
+}
+
+/* Main Chat Area */
+#wrapper { 
+    width: 75%; 
+    margin: 1rem auto 6rem auto; 
+    word-wrap: break-word;
+    padding: 0 1rem;
+}
+
+#main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+/* Message Bubbles */
+.message-bubble {
+    max-width: 70%;
+    margin-bottom: 0.5rem;
+    animation: fadeIn 0.3s ease-out;
+}
+
+.message-bubble.own {
+    align-self: flex-start;
+    margin-right: auto;
+}
+
+.message-bubble.other {
+    align-self: flex-start;
+    margin-right: auto;
+}
+
+.message-username {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+    font-weight: 500;
+}
+
+.message-bubble.own .message-username {
+    text-align: left;
+}
+
+.message-content {
+    background: var(--bg-secondary);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border-light);
+    position: relative;
+    transition: all 0.2s ease;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+.message-bubble.own .message-content {
+    background: var(--accent-primary);
+    color: white;
+    border-color: var(--accent-primary);
+}
+
+.message-content:hover {
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+}
+
+.message-content a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    opacity: 0.8;
+}
+
+.message-bubble.own .message-content a {
+    color: white;
+}
+
+/* Timestamp tooltip */
+.message-timestamp {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text-primary);
+    color: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s ease;
+    z-index: 1000;
+    margin-bottom: 0.25rem;
+}
+
+.message-timestamp::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 4px solid transparent;
+    border-top-color: var(--text-primary);
+}
+
+.message-content:hover .message-timestamp {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Sidebar */
+#right { 
+    width: 20%; 
+    top: 0; 
+    right: 0; 
+    position: fixed; 
+    height: calc(100vh - 6rem); 
+    padding: 1.5rem 1rem; 
+    overflow-y: auto; 
+    overflow-x: hidden;
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border-light);
+    box-shadow: var(--shadow-md);
+}
+
+#right h3 {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.75rem;
+}
+
+#username { 
+    padding: 0.5rem 0.75rem;
+    background: var(--bg-tertiary);
+    border-radius: var(--radius-md);
+    margin-bottom: 1.5rem;
+    font-weight: 500;
+}
+
+.dashed { 
+    display: inline-block; 
+    border-bottom: 1px dashed var(--border-medium); 
+    cursor: pointer; 
+    margin-bottom: 1px;
+    transition: all 0.2s ease;
+}
+
+.dashed:hover {
+    border-bottom-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+
+#usernameinput { 
+    display: none; 
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    font-family: inherit;
+}
+
+#connected {
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+#connected div {
+    padding: 0.25rem 0;
+    color: var(--text-secondary);
+}
+
+/* Previous messages link */
+#previous { 
+    margin-bottom: 1.5rem; 
+    display: block;
+    text-align: center;
+    padding: 0.75rem 1rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    color: var(--accent-primary);
+    text-decoration: none;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    box-shadow: var(--shadow-sm);
+}
+
+#previous:hover {
+    background: var(--accent-secondary);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+}
+
+/* Popup */
+#popup { 
+    z-index: 1000; 
+    position: fixed; 
+    left: 50%; 
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 90%;
+    max-width: 400px;
+    background: var(--bg-secondary); 
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    text-align: center; 
+    padding: 2rem 1.5rem; 
+    color: var(--text-primary);
+}
+
+.hidden { 
+    display: none !important; 
+}
+
+.opaque { 
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+/* Animations */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    #right {
+        width: 280px;
+        right: -280px;
+        transition: right 0.3s ease;
+        z-index: 200;
+    }
+
+    #right.open {
+        right: 0;
+    }
+
+    #sidebar-toggle {
+        position: fixed;
+        top: 0.75rem;
+        right: 0.75rem;
+        width: 2.75rem;
+        height: 2.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--accent-primary);
+        color: #fff;
+        border: none;
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
+        z-index: 300;
+    }
+    #sidebar-toggle:hover { background: var(--accent-hover); }
+
+    #wrapper {
+        width: 95%;
+        margin: 1rem auto 6rem auto;
+    }
+    
+    #input-wrapper {
+        max-width: 95%;
+    }
+    
+    .message-bubble {
+        max-width: 85%;
+    }
+    
+    #banner { 
+        display: none; 
+    }
+}
+
+@media (max-width: 480px) {
+    #input-wrapper {
+        padding: 0.75rem;
+    }
+    
+    #writing {
+        font-size: 1rem; /* Prevent zoom on iOS */
+    }
+    
+    .message-bubble {
+        max-width: 90%;
+    }
+}
+
+/* Notification styles */
+#notifications {
+    margin-bottom: 1.5rem;
+}
+
+
+/* Fork banner */
+#fork {
+    z-index: 10;
+}
+#sidebar-toggle { display: none; }
+/* Chess UI */
+#invites .invite-item { margin: 0.25rem 0; padding: 0.25rem 0; color: var(--text-secondary); }
+.invite-actions { display: inline-flex; gap: 0.5rem; margin-left: 0.5rem; }
+.invite-btn { padding: 0.125rem 0.5rem; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: var(--bg-secondary); cursor: pointer; font-size: 0.75rem; }
+.invite-btn:hover { background: var(--accent-secondary); color: var(--accent-primary); }
+#connected .user-row { display: flex; align-items: center; justify-content: space-between; padding: 0.25rem 0; }
+#rejoin-wrapper { display: flex; align-items: center; justify-content: space-between; padding: 0.25rem 0; }
+#invites .user-row { display: flex; align-items: center; justify-content: space-between; padding: 0.25rem 0; }
+.invite-user-btn { padding: 0.125rem 0.5rem; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--accent-primary); cursor: pointer; font-size: 0.75rem; }
+.invite-user-btn:hover { background: var(--accent-secondary); }
+.link-sent { margin-left: 0.5rem; color: var(--text-secondary); font-size: 0.75rem; }
+
+#chess-modal { z-index: 1000; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 95vw; max-width: 720px; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); padding: 1rem; }
+.chess-layout { display: grid; grid-template-columns: 1fr 240px; gap: 1rem; }
+.chess-board { width: 100%; aspect-ratio: 1 / 1; display: grid; grid-template-columns: repeat(8, 1fr); border: 1px solid var(--border-light); border-radius: var(--radius-lg); overflow: hidden; }
+.chess-square { display: flex; align-items: center; justify-content: center; user-select: none; cursor: pointer; position: relative; }
+:root { --chess-light: #eeeed2; --chess-dark: #769656; }
+.chess-square.light { background: var(--chess-light); }
+.chess-square.dark { background: var(--chess-dark); }
+.chess-square.selected { outline: 3px solid var(--accent-primary); outline-offset: -3px; }
+.chess-square.lastmove { box-shadow: inset 0 0 0 3px rgba(246, 223, 99, 0.45); }
+.chess-square.drag-over { outline: 3px solid var(--accent-primary); outline-offset: -3px; }
+.chess-square.in-check { box-shadow: inset 0 0 0 3px rgba(220, 53, 69, 0.6); }
+.chess-panel { border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 0.75rem; height: 100%; display: flex; flex-direction: column; gap: 0.5rem; }
+.chess-panel h4 { margin-bottom: 0.25rem; color: var(--text-secondary); font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.chess-status { min-height: 1.5rem; color: var(--text-secondary); }
+.chess-actions { margin-top: auto; display: flex; gap: 0.5rem; }
+.chess-button { padding: 0.5rem 0.75rem; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-secondary); cursor: pointer; }
+.chess-button:hover { background: var(--accent-secondary); color: var(--accent-primary); }
+/* Confirm move button (neon green) */
+.confirm-move-button { background: #39ff14; border: 1px solid #39ff14; color: #000; font-weight: 600; }
+.confirm-move-button:hover { filter: brightness(1.1); }
+.confirm-move-button[disabled] { background: #a3f7a1; border-color: #a3f7a1; color: #27472b; cursor: not-allowed; }
+/* Premove highlight (slightly red, like chess.com) */
+.chess-square.premove { box-shadow: inset 0 0 0 3px rgba(220, 53, 69, 0.35); }
+.chess-square.premove::after { content: ''; position: absolute; inset: 0; background: rgba(220, 53, 69, 0.08); pointer-events: none; }
+/* History control styles */
+.history-controls .chess-button { width: 2.25rem; height: 2.25rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; }
+.history-controls .chess-button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Tentative move visuals */
+.chess-square.tentative-source .chess-piece { opacity: 0.08 !important; }
+.chess-piece.tentative-piece { position: absolute; inset: 0; background-position: center; background-repeat: no-repeat; background-size: 80% auto; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25)); opacity: 0.95; transform: translateZ(0); }
+/* Tentative move visuals */
+.chess-square.tentative-source .chess-piece { opacity: 0.08 !important; }
+.chess-piece.tentative-piece { position: absolute; inset: 0; background-position: center; background-repeat: no-repeat; background-size: 80% auto; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25)); opacity: 0.95; transform: translateZ(0); }
+
+/* Pieces (Staunton-style via external assets) */
+.chess-piece { position: absolute; inset: 0; background-position: center; background-repeat: no-repeat; background-size: 80% auto; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25)); pointer-events: auto; cursor: grab; }
+.chess-piece.dragging { cursor: grabbing; opacity: 0.6; }
+/* White */
+.piece-wk { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wK.png'); }
+.piece-wq { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wQ.png'); }
+.piece-wr { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wR.png'); }
+.piece-wb { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wB.png'); }
+.piece-wn { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wN.png'); }
+.piece-wp { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wP.png'); }
+/* Black */
+.piece-bk { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/bK.png'); }
+.piece-bq { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/bQ.png'); }
+.piece-br { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/bR.png'); }
+.piece-bb { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/bB.png'); }
+.piece-bn { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/bN.png'); }
+.piece-bp { background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/bP.png'); }
+
+.promotion-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 10; }
+.promotion-overlay::after { content: ''; position: absolute; inset: 0; background: rgba(15, 23, 42, 0.35); }
+.promotion-overlay-panel { position: relative; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 200px; z-index: 1; }
+.promotion-overlay-title { font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; text-align: center; }
+.promotion-overlay-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.promotion-choice { border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-secondary); height: 3rem; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
+.promotion-choice:hover { background: var(--accent-secondary); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.promotion-piece { width: 2.25rem; height: 2.25rem; background-position: center; background-repeat: no-repeat; background-size: 90% auto; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.2)); }
+.promotion-overlay-actions { display: flex; justify-content: center; }
+.promotion-cancel { padding: 0.5rem 0.75rem; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-secondary); cursor: pointer; font-size: 0.875rem; }
+.promotion-cancel:hover { background: var(--accent-secondary); color: var(--accent-primary); }
+
+@media (max-width: 768px) {
+  .chess-layout { grid-template-columns: 1fr; }
+}
+
+/* First-time username modal */
+.first-login-overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.35); z-index: 1001; }
+.first-login-overlay.show { display: flex; }
+.first-login-panel { background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); padding: 1.25rem; width: 90%; max-width: 420px; }
+.first-login-title { margin-bottom: 0.5rem; color: var(--text-secondary); font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.first-login-input { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--bg-secondary); font-family: inherit; font-size: 0.95rem; }
+.first-login-actions { display: flex; justify-content: flex-end; margin-top: 0.75rem; }
+.first-login-save { padding: 0.5rem 0.75rem; border: none; border-radius: var(--radius-md); background: var(--accent-primary); color: #fff; cursor: pointer; }
+.first-login-save:disabled { background: var(--text-muted); cursor: not-allowed; }
+.delete-account-btn { position: fixed; bottom: 1rem; right: 1rem; background: #ef4444; color: #fff; border: none; border-radius: var(--radius-lg); padding: 0.5rem 0.75rem; box-shadow: var(--shadow-md); cursor: pointer; z-index: 1000; }
+.delete-account-btn:hover { background: #dc2626; }
+.danger-btn { background: #ef4444 !important; color: #fff; }
+.danger-btn:hover { background: #dc2626 !important; }
+</style>
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script>
+</head>
+<body>
+
+<button id="sidebar-toggle" aria-label="Open sidebar" title="Menu"><i class="fas fa-users"></i></button>
+
+<div id="right">
+    <h3>ZYBERCOMMS</h3>
+    
+    
+    <div>
+        <h3>Username</h3>
+        <span id="username" class="dashed">user</span>
+        <input value="user1" id="usernameinput" maxlength="16" />
+    </div>
+    
+    <div>
+        <h3>Game Invites</h3>
+        <div id="invites"></div>
+    </div>
+
+    <div>
+        <h3>Online Users</h3>
+        <div id="connected"></div>
+    </div>
+
+</div>
+
+<div id="wrapper">
+    <a id="previous" href="" class="hidden">Load previous messages...</a>
+    <div id="main"></div>
+</div>
+
+<div id="input-container">
+    <div id="input-wrapper">
+        <textarea id="writing" placeholder="Type your message..."></textarea>
+        <button id="send-button" disabled>
+            <i class="fas fa-paper-plane"></i>
+        </button>
+    </div>
+</div>
+
+<div id="popup" class="hidden popup"></div>
+
+<!-- First-time username modal -->
+<div id="first-login" class="first-login-overlay hidden">
+  <div class="first-login-panel">
+    <div class="first-login-title">Set your name</div>
+    <input id="first-username-input" class="first-login-input" type="text" maxlength="16" autocomplete="off" placeholder="Enter your name" />
+    <div class="first-login-actions">
+      <button id="first-username-save" class="first-login-save" disabled>Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete account confirmation modal -->
+<div id="delete-confirm" class="first-login-overlay hidden">
+  <div class="first-login-panel">
+    <div class="first-login-title">Delete account</div>
+    <div style="margin: 0.5rem 0 0.75rem; color: var(--text-secondary); font-size: 0.9rem;">Are you sure? This removes your username from Offline Users.</div>
+    <div class="first-login-actions">
+      <button id="delete-cancel" class="first-login-save">Cancel</button>
+      <button id="delete-confirm-btn" class="first-login-save danger-btn">Delete account</button>
+    </div>
+  </div>
+</div>
+
+<div id="chess-modal" class="hidden">
+  <div class="chess-layout">
+    <div class="chess-board" id="chess-board"></div>
+    <div class="chess-panel">
+      <h4>Chess</h4>
+      <div class="history-controls" style="display:flex;gap:0.5rem;align-items:center;">
+        <button class="chess-button" id="chess-prev" title="Previous move"><i class="fas fa-chevron-left"></i></button>
+        <button class="chess-button" id="chess-next" title="Next move"><i class="fas fa-chevron-right"></i></button>
+        <div style="flex:1"></div>
+      </div>
+      <div class="chess-status" id="chess-status"></div>
+      <div>White: <span id="chess-white"></span></div>
+      <div>Black: <span id="chess-black"></span></div>
+      <div class="chess-actions">
+        <button class="chess-button confirm-move-button" id="chess-confirm-move" disabled>Confirm move</button>
+        <button class="chess-button" id="chess-resign">Resign</button>
+        <button class="chess-button" id="chess-close">Close</button>
+      </div>
+    </div>
+  </div>
+  <div id="promotion-overlay" class="promotion-overlay hidden">
+    <div class="promotion-overlay-panel">
+      <div class="promotion-overlay-title">Choose promotion</div>
+      <div class="promotion-overlay-options" id="promotion-options"></div>
+      <div class="promotion-overlay-actions">
+        <button class="promotion-cancel" id="promotion-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="text/javascript">
+var popsound = new Audio('popsound.mp3');
+popsound.muted = true; // Mute initially to comply with browser autoplay policies
+var __audioUnmuted = false; // Track if audio has been unmuted after user interaction
+
+// Safe audio playback function that handles autoplay policy restrictions
+function playNotificationSound() {
+    if (!popsound) return;
+    if (!__audioUnmuted) {
+        return;
+    }
+    try {
+        popsound.currentTime = 0;
+        var playPromise = popsound.play();
+        if (playPromise !== undefined) {
+            playPromise.catch(function(error) {
+                console.warn('Audio playback failed:', error);
+            });
+        }
+    } catch (e) {
+        console.warn('Error playing notification sound:', e);
+    }
+}
+
+var API_BASE = (location.protocol === 'file:') ? (window.__API_BASE_OVERRIDE__ || 'http://localhost:12000') : '';
+var randomname = 'user' + Math.floor((Math.random() * 1000) + 1);
+var displayeduser;
+var ws;
+var lastPong;
+var users;
+var offlineUsers;
+var firstId;
+var lastId;
+var loop;
+var __logoutRequested = false;
+
+// Tab notification badge
+var __origTitle = document.title;
+var __unread = 0;
+var __chessUnread = 0;
+function __updateTitleBadge(){
+  var parts = [];
+  if (__unread > 0) parts.push('(' + __unread + ')');
+  if (__chessUnread > 0) parts.push('♟' + __chessUnread);
+  document.title = (parts.length ? parts.join(' ') + ' ' : '') + __origTitle;
+}
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) { __unread = 0; __chessUnread = 0; __updateTitleBadge(); } });
+window.addEventListener('focus', function(){ __unread = 0; __chessUnread = 0; __updateTitleBadge(); });
+
+// Chess state
+var chessGame = null; // {id, white, black, color, fen, turn, lastMove}
+var selectedSquare = null;
+var dragSourceSquare = null;
+var pendingPromotion = null;
+var pendingUserMove = null; // {from,to,promotion}
+var premoveQueue = [];
+var currentTentative = null; // {from,to,isPremove}
+// Guards to prevent re-entrant premove processing and concurrent engine fetches
+var __processingPremoves = false;
+
+// Stockfish state
+var stockfishGame = null; // {fen, turn, color, engineColor, elo, over}
+var stockfishEngine = null;
+var stockfishReady = false;
+
+function is_scrolled_end() { // See http://stackoverflow.com/a/40370876/1422096
+    return ((window.innerHeight + window.pageYOffset) >= document.body.offsetHeight);
+}
+
+function scroll_end () {
+    document.body.scrollTop = document.body.scrollHeight;                           // both useful because this one not working in FF47
+    document.documentElement.scrollTop = document.documentElement.scrollHeight;     // both useful because this one not working in Chrome 43 Android
+}
+
+function scroll_top () {
+    document.body.scrollTop = 0;
+    document.documentElement.scrollTop = 0;
+}    
+
+function add_urls(s) {
+    return s.replace(/(https?:\/\/[^ ]+)/g, '<a href="$1" target="_blank">$1<\/a>');
+}
+
+function timeConverter(t) {     // http://stackoverflow.com/a/40449006/1422096
+    if (t == null) 
+        return '';
+    var a = new Date(t * 1000);
+    var today = new Date();
+    var yesterday = new Date(Date.now() - 86400000);
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var year = a.getFullYear();
+    var month = months[a.getMonth()];
+    var date = a.getDate();
+    var hour = a.getHours();
+    var min = a.getMinutes();
+    var time = ("0" + hour).slice(-2) + ':' + ("0" + min).slice(-2);
+    if (a.setHours(0,0,0,0) == today.setHours(0,0,0,0))
+        return 'today, ' + time;
+    else if (a.setHours(0,0,0,0) == yesterday.setHours(0,0,0,0))
+        return 'yesterday, ' + time;
+    else if (year == today.getFullYear())
+        return date + ' ' + month + ', ' + time;
+    else
+        return date + ' ' + month + ' ' + year + ', ' + time;
+}
+
+function mediaPlaybackRequiresUserGesture() { // http://stackoverflow.com/a/40474415/1422096
+  var audio = document.createElement('audio');
+  audio.muted = true;
+  try {
+    var playPromise = audio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(function(error) {
+        console.warn('Audio playback check failed:', error);
+      });
+    }
+  } catch (e) {
+    console.warn('Error checking audio playback:', e);
+  }
+  return audio.paused;
+}
+
+
+function renderBoard() {
+    if (!chessGame) return;
+    var board = $('#chess-board');
+    board.empty();
+    if (pendingPromotion) {
+        hidePromotionDialog();
+    } else {
+        clearSelection();
+    }
+    dragSourceSquare = null;
+
+    var parts = chessGame.fen.split(' ');
+    var ranksFEN = parts[0].split('/');
+    var files = ['a','b','c','d','e','f','g','h'];
+    var mapPiece = { 'P':'wp','N':'wn','B':'wb','R':'wr','Q':'wq','K':'wk','p':'bp','n':'bn','b':'bb','r':'br','q':'bq','k':'bk' };
+    chessGame.squareMap = {};
+    for (var r = 0; r < 8; r++) {
+        var row = ranksFEN[r];
+        var fileIndex = 0;
+        for (var i = 0; i < row.length; i++) {
+            var ch = row[i];
+            if (/[1-8]/.test(ch)) {
+                fileIndex += parseInt(ch, 10);
+            } else {
+                var file = files[fileIndex];
+                var rank = 8 - r; // FEN rows start at rank 8
+                var sq = file + String(rank);
+                var pieceCode = mapPiece[ch] || null;
+                if (pieceCode) chessGame.squareMap[sq] = pieceCode;
+                fileIndex++;
+            }
+        }
+    }
+
+    function appendSquare(sq) {
+        var fIndex = sq.charCodeAt(0) - 97; // 'a' -> 0
+        var rNum = parseInt(sq.charAt(1), 10);
+        var light = ((fIndex + rNum) % 2) === 0;
+        var el = $('<div class="chess-square" />').addClass(light ? 'light' : 'dark').attr('data-square', sq);
+        var pieceCode = chessGame.squareMap[sq];
+        if (pieceCode) {
+            var pieceEl = $('<div/>').addClass('chess-piece').addClass('piece-' + pieceCode).attr('draggable', true).attr('data-square', sq).attr('data-piece', pieceCode);
+            el.append(pieceEl);
+        }
+        var histEntry = (chessGame.moveHistory && typeof chessGame.historyIndex !== 'undefined') ? chessGame.moveHistory[chessGame.historyIndex] : null;
+        if ((histEntry && (sq === histEntry.from || sq === histEntry.to)) || (chessGame.lastMove && (sq === chessGame.lastMove.from || sq === chessGame.lastMove.to))) el.addClass('lastmove');
+        board.append(el);
+    }
+
+    var rankOrder = (chessGame.color === 'white') ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8];
+    var fileOrder = (chessGame.color === 'white') ? files : files.slice().reverse();
+    for (var ri = 0; ri < rankOrder.length; ri++) {
+        for (var fi = 0; fi < fileOrder.length; fi++) {
+            appendSquare(fileOrder[fi] + String(rankOrder[ri]));
+        }
+    }
+
+    $('#chess-board .chess-square').removeClass('in-check');
+    if (chessGame.inCheck) {
+        var targetKing = (chessGame.turn === 'white') ? 'wk' : 'bk';
+        var kingSq = null;
+        for (var key in chessGame.squareMap) {
+            if (chessGame.squareMap[key] === targetKing) { kingSq = key; break; }
+        }
+        if (kingSq) {
+            $('#chess-board .chess-square[data-square="' + kingSq + '"]').addClass('in-check');
+        }
+    }
+    // Re-apply premove highlights after board render
+    renderPremoveHighlights();
+    // Re-apply any tentative visuals (staged move or latest premove)
+    if (pendingUserMove && pendingUserMove.from && pendingUserMove.to) {
+        currentTentative = { from: pendingUserMove.from, to: pendingUserMove.to, isPremove: false };
+        showTentativeMove(pendingUserMove.from, pendingUserMove.to);
+    } else if (premoveQueue && premoveQueue.length) {
+        var last = premoveQueue[premoveQueue.length - 1];
+        currentTentative = { from: last.from, to: last.to, isPremove: true };
+        showTentativeMove(last.from, last.to, true);
+    }
+}
+
+function squarePieceCode(sq) {
+    if (!chessGame || !chessGame.squareMap) return null;
+    return chessGame.squareMap[sq] || null;
+}
+
+function isPlayersPiece(pieceCode) {
+    if (!chessGame || !pieceCode) return false;
+    if (stockfishGame) {
+        var playerColorLetter = stockfishGame.color === 'w' ? 'w' : 'b';
+        return pieceCode.charAt(0) === playerColorLetter;
+    }
+    if (pieceCode.charAt(0) === 'w') return chessGame.color === 'white';
+    if (pieceCode.charAt(0) === 'b') return chessGame.color === 'black';
+    return false;
+}
+
+function clearSelection() {
+    selectedSquare = null;
+    $('#chess-board .chess-square').removeClass('selected');
+}
+
+function requiresPromotion(pieceCode, targetSquare) {
+    if (!pieceCode || pieceCode.charAt(1) !== 'p') return false;
+    var rank = parseInt(String(targetSquare).charAt(1), 10);
+    if (isNaN(rank)) return false;
+    if (pieceCode.charAt(0) === 'w') return rank === 8;
+    return rank === 1;
+}
+
+function openPromotionDialog(from, to, pieceCode) {
+    pendingPromotion = { from: from, to: to, color: pieceCode.charAt(0) };
+    var options = $('#promotion-options');
+    options.empty();
+    var prefix = pendingPromotion.color;
+    ['q','r','b','n'].forEach(function(symbol) {
+        var option = $('<button type="button" class="promotion-choice" />').attr('data-promotion', symbol);
+        option.append($('<div/>').addClass('promotion-piece').addClass('piece-' + prefix + symbol));
+        options.append(option);
+    });
+    $('#chess-board .chess-square').removeClass('selected');
+    $('#chess-board .chess-square[data-square="' + from + '"]').addClass('selected');
+    $('#chess-board .chess-square[data-square="' + to + '"]').addClass('selected');
+    selectedSquare = from;
+    $('#promotion-overlay').removeClass('hidden');
+}
+
+function hidePromotionDialog() {
+    pendingPromotion = null;
+    $('#promotion-overlay').addClass('hidden');
+    $('#promotion-options').empty();
+    clearSelection();
+}
+
+function sendMove(from, to, promotion) {
+    if (!chessGame) return;
+    if (stockfishGame) {
+        handleStockfishMove(from, to, promotion);
+        clearPendingMove();
+        return;
+    }
+    if (!ws || ws.readyState !== 1) return;
+    var payload = { type: 'chess_move', game_id: chessGame.id, from: from, to: to };
+    if (promotion) payload.promotion = promotion;
+    ws.send(JSON.stringify(payload));
+    clearSelection();
+    $('#chess-board .chess-square').removeClass('drag-over');
+    clearPendingMove();
+}
+
+function updateConfirmButton(){
+    var $btn = $('#chess-confirm-move');
+    if (!$btn.length) return;
+    var canConfirm = !!pendingUserMove && chessGame && (chessGame.turn === chessGame.color);
+    $btn.prop('disabled', !canConfirm);
+}
+
+function clearPendingMove(){
+    pendingUserMove = null;
+    updateConfirmButton();
+    clearTentativeMoveVisuals();
+}
+
+function stageMove(from, to, promotion){
+    // Clear existing tentative visuals
+    clearTentativeMoveVisuals();
+    pendingUserMove = { from: from, to: to, promotion: promotion || null };
+    $('#chess-board .chess-square').removeClass('selected');
+    $('#chess-board .chess-square[data-square="' + from + '"]').addClass('selected');
+    $('#chess-board .chess-square[data-square="' + to + '"]').addClass('selected');
+    currentTentative = { from: from, to: to, isPremove: false };
+    showTentativeMove(from, to);
+    updateConfirmButton();
+    flashStatus('Move ready. Press Confirm');
+}
+
+function enqueuePremove(from, to, promotion){
+    premoveQueue.push({ from: from, to: to, promotion: promotion || null });
+    flashStatus('Premove queued');
+    // Show the latest premove as tentative visual
+    var mv = premoveQueue[premoveQueue.length - 1];
+    clearTentativeMoveVisuals();
+    currentTentative = { from: mv.from, to: mv.to, isPremove: true };
+    showTentativeMove(mv.from, mv.to, true);
+    renderPremoveHighlights();
+}
+
+function isMyTurn(){
+    if (!chessGame) return false;
+    return chessGame.turn === chessGame.color;
+}
+
+function tryPlayPremoves(){
+    if (__processingPremoves) return; // avoid re-entrancy
+    __processingPremoves = true;
+    try {
+        if (!chessGame || !premoveQueue.length) return;
+
+        // Attempt to play as many premoves as possible while it's our turn
+        while (premoveQueue.length && isMyTurn()) {
+            var mv = premoveQueue.shift();
+            // Clear tentative visuals for premoves (we are about to play one)
+            clearTentativeMoveVisuals();
+            renderPremoveHighlights();
+
+            if (stockfishGame) {
+                // validate against current board
+                var b = stockfishGame.board;
+                var ok = b.move({ from: mv.from, to: mv.to, promotion: mv.promotion });
+                if (ok) {
+                    // we applied locally; roll back and send through existing flow which will apply the move
+                    b.undo();
+                    sendMove(mv.from, mv.to, mv.promotion);
+                    // After sendMove in stockfish mode, the move is applied immediately by handleStockfishMove and turn changes,
+                    // so continue loop will re-check isMyTurn() to decide whether to proceed to next premove.
+                } else {
+                    flashStatus('Premove illegal, skipped');
+                    // continue to next queued premove without recursion
+                    continue;
+                }
+            } else {
+                // For online/multiplayer games: perform a local optimistic update to show movement,
+                // then send the move to server. If server disagrees, it will overwrite when update arrives.
+                try {
+                    var sim = new Chess();
+                    sim.load(chessGame.fen);
+                    var applied = sim.move({ from: mv.from, to: mv.to, promotion: mv.promotion });
+                    if (applied) {
+                        // commit optimistic update locally
+                        chessGame.fen = sim.fen();
+                        chessGame.lastMove = { from: applied.from, to: applied.to };
+                        chessGame.moveHistory = chessGame.moveHistory || [];
+                        chessGame.moveHistory.push({ fen: sim.fen(), from: applied.from, to: applied.to });
+                        chessGame.historyIndex = chessGame.moveHistory.length - 1;
+                        renderBoard();
+                        // send to server
+                        sendMove(mv.from, mv.to, mv.promotion);
+                        // After sending, it's no longer our turn; break out and wait for server/opponent
+                        break;
+                    } else {
+                        flashStatus('Premove illegal, skipped');
+                        continue;
+                    }
+                } catch(e) {
+                    // If simulation fails, fallback to sending the move and let server validate
+                    sendMove(mv.from, mv.to, mv.promotion);
+                    break;
+                }
+            }
+        }
+
+    } finally {
+        __processingPremoves = false;
+    }
+}
+
+// Prevent concurrent engine fetches — mark when a fetch is in flight
+
+function attemptMove(from, to) {
+    if (!chessGame || pendingPromotion) return;
+    // Do not allow moves while viewing history
+    if (chessGame && chessGame.moveHistory && typeof chessGame.historyIndex !== 'undefined') {
+        var last = chessGame.moveHistory.length - 1;
+        if (chessGame.historyIndex !== last) { flashStatus('Return to latest position to move'); clearSelection(); return; }
+    }
+    if (!from || !to || from === to) return;
+    var pieceCode = squarePieceCode(from);
+    if (!pieceCode) { clearSelection(); return; }
+    if (!isPlayersPiece(pieceCode)) { flashStatus('Not your piece'); clearSelection(); return; }
+    var myTurn = isMyTurn();
+    if (requiresPromotion(pieceCode, to)) {
+        // Mark promotion context
+        pendingPromotion = { from: from, to: to, color: pieceCode.charAt(0), mode: myTurn ? 'confirm' : 'premove' };
+        var options = $('#promotion-options');
+        options.empty();
+        var prefix = pendingPromotion.color;
+        ['q','r','b','n'].forEach(function(symbol) {
+            var option = $('<button type="button" class="promotion-choice" />').attr('data-promotion', symbol);
+            option.append($('<div/>').addClass('promotion-piece').addClass('piece-' + prefix + symbol));
+            options.append(option);
+        });
+        $('#chess-board .chess-square').removeClass('selected');
+        $('#chess-board .chess-square[data-square="' + from + '"]').addClass('selected');
+        $('#chess-board .chess-square[data-square="' + to + '"]').addClass('selected');
+        selectedSquare = from;
+        $('#promotion-overlay').removeClass('hidden');
+    } else {
+        if (myTurn) {
+            stageMove(from, to, null);
+        } else {
+            enqueuePremove(from, to, null);
+        }
+    }
+}
+
+function onSquareClick() {
+    if (!chessGame || pendingPromotion) return;
+    var sq = $(this).data('square');
+    var pieceCode = squarePieceCode(sq);
+    var myTurn = chessGame.turn === chessGame.color;
+    if (!selectedSquare) {
+        if (!pieceCode) return;
+        if (!isPlayersPiece(pieceCode)) { flashStatus('Not your piece'); return; }
+        selectedSquare = sq;
+        $('#chess-board .chess-square').removeClass('selected');
+        $(this).addClass('selected');
+        return;
+    }
+    if (selectedSquare === sq) {
+        clearSelection();
+        return;
+    }
+    if (pieceCode && isPlayersPiece(pieceCode)) {
+        // If user had a staged move, cancel it when they explicitly select a different piece
+        if (pendingUserMove) clearPendingMove();
+        clearTentativeMoveVisuals();
+        selectedSquare = sq;
+        $('#chess-board .chess-square').removeClass('selected');
+        $(this).addClass('selected');
+        return;
+    }
+    attemptMove(selectedSquare, sq);
+}
+
+function onPieceDragStart(e) {
+    if (!chessGame || pendingPromotion) { e.preventDefault(); return; }
+    // Do not allow dragging while viewing history
+    if (chessGame && chessGame.moveHistory && typeof chessGame.historyIndex !== 'undefined') {
+        var last = chessGame.moveHistory.length - 1;
+        if (chessGame.historyIndex !== last) { flashStatus('Return to latest position to move'); e.preventDefault(); return; }
+    }
+    var parentSquare = $(this).parent().data('square');
+    var pieceCode = squarePieceCode(parentSquare);
+    if (!pieceCode) { e.preventDefault(); return; }
+    if (!isPlayersPiece(pieceCode)) { flashStatus('Not your piece'); e.preventDefault(); return; }
+    dragSourceSquare = parentSquare;
+    $('#chess-board .chess-square').removeClass('selected');
+    $('#chess-board .chess-square[data-square="' + parentSquare + '"]').addClass('selected');
+    selectedSquare = parentSquare;
+    $(this).addClass('dragging');
+    var dt = e.originalEvent && e.originalEvent.dataTransfer;
+    if (dt) {
+        dt.setData('text/plain', parentSquare);
+        dt.effectAllowed = 'move';
+    }
+}
+
+function onPieceDragEnd() {
+    $(this).removeClass('dragging');
+    dragSourceSquare = null;
+    clearSelection();
+    $('#chess-board .chess-square').removeClass('drag-over');
+}
+
+function onSquareDragOver(e) {
+    if (!dragSourceSquare) return;
+    e.preventDefault();
+    $(this).addClass('drag-over');
+}
+
+function onSquareDragLeave() {
+    $(this).removeClass('drag-over');
+}
+
+function onSquareDrop(e) {
+    if (!dragSourceSquare) return;
+    e.preventDefault();
+    var target = $(this).data('square');
+    $('#chess-board .chess-piece.dragging').removeClass('dragging');
+    $('#chess-board .chess-square').removeClass('drag-over');
+    var from = dragSourceSquare;
+    dragSourceSquare = null;
+    attemptMove(from, target);
+}
+
+function onPromotionChoice() {
+    if (!pendingPromotion) return;
+    var details = pendingPromotion;
+    var promotion = $(this).data('promotion');
+    hidePromotionDialog();
+    if (!details || !promotion) return;
+    if (details.mode === 'premove') {
+        enqueuePremove(details.from, details.to, promotion);
+    } else {
+        stageMove(details.from, details.to, promotion);
+    }
+    renderPremoveHighlights();
+}
+
+function updateChessStatus() {
+    if (!chessGame) { $('#chess-status').text(''); return; }
+    var turnName = (chessGame.turn === 'white') ? chessGame.white : chessGame.black;
+    var suffix = chessGame && chessGame.inCheck ? ' (check)' : '';
+    $('#chess-status').text('Turn: ' + turnName + suffix);
+}
+
+// Clear any premove preview visuals
+function clearPremovePreviews(){
+    $('#chess-board .chess-square').removeClass('premove');
+    $('#chess-board .chess-piece.premove-ghost').remove();
+}
+
+// Render premove highlights and ghost pieces indicating where queued premoves will land
+function renderPremoveHighlights(){
+    clearPremovePreviews();
+    if (!premoveQueue || !premoveQueue.length) return;
+
+    // Attempt to simulate the queued premoves on a cloned chess board so later premoves show correct targets
+    try {
+        if (typeof Chess === 'undefined') {
+            // fall back to simple highlight of destinations
+            premoveQueue.forEach(function(m){
+                try { $('#chess-board .chess-square[data-square="' + m.to + '"]').addClass('premove'); } catch(e){}
+            });
+            return;
+        }
+        var sim = new Chess();
+        try { sim.load(chessGame.fen); } catch(e) { sim = new Chess(); }
+        // For each premove, try to apply it on the simulated board and place a ghost piece on the destination
+        premoveQueue.forEach(function(m, idx){
+            try {
+                var mv = sim.move({ from: m.from, to: m.to, promotion: m.promotion });
+                if (mv) {
+                    // highlight the destination square
+                    var $to = $('#chess-board .chess-square[data-square="' + mv.to + '"]');
+                    $to.addClass('premove');
+                    // create a ghost piece representing the piece that will end up on the destination
+                    var colorPrefix = mv.color === 'w' ? 'w' : 'b';
+                    var pieceCode = colorPrefix + mv.piece; // e.g., 'wp','wn'
+                    var $ghost = $('<div/>').addClass('chess-piece premove-ghost').addClass('piece-' + pieceCode);
+                    // Add data attributes for debugging or interaction
+                    $ghost.attr('data-premove-index', idx);
+                    $ghost.attr('data-piece', pieceCode);
+                    $to.append($ghost);
+                } else {
+                    // illegal on simulated board: still mark intended destination with subtle highlight
+                    $('#chess-board .chess-square[data-square="' + m.to + '"]').addClass('premove');
+                }
+            } catch(e) {
+                try { $('#chess-board .chess-square[data-square="' + m.to + '"]').addClass('premove'); } catch(_e){}
+            }
+        });
+    } catch(e) {
+        // last-resort: highlight destinations only
+        premoveQueue.forEach(function(m){ try { $('#chess-board .chess-square[data-square="' + m.to + '"]').addClass('premove'); } catch(e){} });
+    }
+}
+
+// Cancel all queued premoves and clear visuals
+function clearAllPremoves(){
+    premoveQueue = [];
+    clearPremovePreviews();
+    clearTentativeMoveVisuals();
+    flashStatus('All premoves cancelled');
+    // re-render board to ensure consistency
+    renderBoard();
+}
+
+// Show a tentative visual of a move (does not change game state)
+function showTentativeMove(from, to, isPremove){
+    try {
+        clearTentativeMoveVisuals();
+        var $fromSq = $('#chess-board .chess-square[data-square="' + from + '"]');
+        var $toSq = $('#chess-board .chess-square[data-square="' + to + '"]');
+        if (!$fromSq.length || !$toSq.length) return;
+        var $piece = $fromSq.find('.chess-piece').first();
+        if (!$piece.length) return;
+        // mark source as tentative (hide/ghost)
+        $fromSq.addClass('tentative-source');
+        $toSq.addClass('tentative-target');
+        // clone piece into target as tentative-piece
+        var cls = '';
+        $.each($piece.attr('class').split(/\s+/), function(i,c){ if (c.indexOf('piece-') === 0) cls = c; });
+        var $clone = $('<div/>').addClass('chess-piece tentative-piece').addClass(cls);
+        $toSq.append($clone);
+    } catch(e){}
+}
+
+function clearTentativeMoveVisuals(){
+    $('#chess-board .chess-square').removeClass('tentative-source tentative-target');
+    $('#chess-board .chess-piece.tentative-piece').remove();
+    currentTentative = null;
+}
+
+function flashStatus(text) {
+    if (!text) return;
+    $('#chess-status').text(text);
+    setTimeout(function(){ if (chessGame) updateChessStatus(); else $('#chess-status').text(''); }, 1500);
+}
+
+function ready() {
+    lastPong = undefined;
+    users = [];
+    offlineUsers = [];
+    firstId = Infinity;
+    lastId = -1;
+
+    // Unmute audio on first user interaction to comply with browser autoplay policies
+    function unmuteAudioOnInteraction() {
+        if (!__audioUnmuted) {
+            popsound.muted = false;
+            __audioUnmuted = true;
+            // Remove listeners after first interaction
+            $(document).off('click.audio keydown.audio');
+        }
+    }
+    $(document).on('click.audio keydown.audio', unmuteAudioOnInteraction);
+
+
+    function popup_message (message, clicktoclosepopup, clicktoreload) {
+        $('#popup').text(message).removeClass('hidden');
+        $('body > *:not(#popup)').addClass('opaque');
+        if (clicktoclosepopup)
+            $(document).on('click keydown', function() { $(document).off('click keydown'); $('#popup').addClass('hidden'); $('body > *:not(#popup)').removeClass('opaque'); });
+        else if (clicktoreload)
+            $(document).on('click keydown', function() { $(document).off('click keydown'); $(document).off('keydown'); try { if (ws && typeof ws.close === 'function') ws.close(); } catch(e){} try { ready(); } catch(e){} });
+    }
+
+    if (!window.WebSocket) {
+        $('#popup').text('Your browser is not supported, please use another browser.').removeClass('hidden');
+        $('#writing').prop('disabled', true);
+        $('body > *:not(#popup)').addClass('opaque');
+    }
+    else {
+        $('#main').text('');
+        $('#writing').val('');
+    }
+
+    function getStoredUsername() {
+        try { return localStorage.getItem("username"); } catch (e) { return window._fallbackUsername || null; }
+    }
+    function setStoredUsername(val) {
+        try { localStorage.setItem("username", val); } catch (e) { window._fallbackUsername = val; }
+    }
+
+    function connectWS() {
+        if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+        var storedWs = (function(){ try { return localStorage.getItem('WS_URL'); } catch(e){ return null; } })();
+        var qsWs = (function(){ try { return new URLSearchParams(location.search).get('ws'); } catch(e){ return null; } })();
+        if (qsWs) { try { localStorage.setItem('WS_URL', qsWs); } catch(e){} storedWs = qsWs; }
+        var wsOverride = (typeof window !== 'undefined' && window.WS_URL) ? window.WS_URL : storedWs;
+        var wsScheme = (location.protocol === 'https:') ? 'wss' : 'ws';
+        var wsUrl = wsOverride ? wsOverride : (wsScheme + '://' + location.host + '/ws');
+        ws = new WebSocket(wsUrl);
+        ws.onmessage = handleWsMessage;
+          
+        $(window).on('beforeunload', function() { 
+            if (ws) ws.close(); 
+        });
+
+        ws.onopen = function() {
+            ws.send(JSON.stringify({ "type" : "username", "username" : $('#username').text() }));
+            setTimeout(function(){
+                try {
+                    var ag = localStorage.getItem('active_game');
+                    if (ag) {
+                        var obj = JSON.parse(ag);
+                        ws.send(JSON.stringify({ type: 'chess_resume_request', game_id: obj.id }));
+                    }
+                } catch(e){}
+            }, 150);
+            lastPong = Date.now();
+            $('#popup').addClass('hidden'); $(':not(#popup)').removeClass('opaque');
+            $('#writing').focus();  
+            updateSendButton(); // Initialize send button state
+            scroll_end();
+            setTimeout(function() { scroll_end(); }, 200);  // useful on touch devices, when keyboard opens
+        };
+
+        ws.onclose = function() {
+            setTimeout(function() {
+                if (!__logoutRequested && ws.readyState != 0 && ws.readyState != 1)
+                    popup_message('Click anywhere or press any key to reload the page.', false, true);
+             }, 2000);
+        };    
+
+        loop = setInterval(function() {
+            if (!ws || ws.readyState !== 1) return;
+            try { ws.send('ping'); } catch(e) { console.warn('ws.send ping failed', e); }
+            if (Date.now() - lastPong > 10000) { // disconnected from internet or phone idle mode; in both cases, ws.readyState can be 1 (OPEN) so we can't use that
+                try { ws.send('ping'); } catch(e) { console.warn('ws.send ping failed', e); }   // this is your last chance ! we send a packet now, and if in 1 second, nothings happen, this means we're dead
+                setTimeout( function() {
+                    if (Date.now() - lastPong > 10000)  // you missed your last chance !
+                        popup_message('Click anywhere or press any key to reload the page.', false, true);     // disconnected from internet
+                    else {                               // ok the phone was just idle, let's resume
+                        try { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ "type" : "username", "username" : $('#username').text() })); } catch(e) { console.warn('ws.send username failed', e); }
+                    }
+                }, 1000);
+            }
+        }, 5000);
+    }
+
+    function showFirstLoginModal() {
+        var $overlay = $('#first-login');
+        var $input = $('#first-username-input');
+        var $save = $('#first-username-save');
+        $overlay.removeClass('hidden').addClass('show');
+        $('body > *:not(#first-login)').addClass('opaque');
+        function updateBtn(){
+            var v = ($input.val() || '').replace(/[:\s]/g, '');
+            $save.prop('disabled', v === '');
+        }
+        $input.on('input', updateBtn);
+        $save.on('click', function(e){
+            e.preventDefault();
+            var val = ($input.val() || '').replace(/[:\s]/g, '');
+            if (val === '') return;
+            $('#username').text(val);
+            setStoredUsername(val);
+            $overlay.addClass('hidden').removeClass('show');
+            $('body > *:not(#first-login)').removeClass('opaque');
+            connectWS();
+        });
+        setTimeout(function(){ $input.focus(); updateBtn(); }, 0);
+    }
+
+    var storedName = getStoredUsername();
+    if (storedName === null || storedName === '') {
+        showFirstLoginModal();
+    } else {
+        $('#username').text(storedName);
+        connectWS();
+    }
+
+    $('#previous').click(function(e) {
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({'type': 'messagesbefore', 'id': firstId}));
+        e.preventDefault();
+        return false;
+    });
+
+    $(document).on('keydown', function(e){ if (e.key === 'Escape' && !$('#first-login').hasClass('hidden')) { e.preventDefault(); return false; } });
+
+    if (!ws) {
+        $('#writing').prop('disabled', false);
+        updateSendButton();
+    }
+
+    $(window).on('beforeunload', function(){ try { if (ws) ws.close(); } catch(e){} });
+
+    ws && (lastPong = Date.now());
+
+    $('#previous').off('click');
+
+    $('#previous').click(function(e) {
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({'type': 'messagesbefore', 'id': firstId}));
+        e.preventDefault();
+        return false;
+    });
+
+    // WebSocket message handling
+    $(document).off('wsmessage');
+
+    // The rest of handlers and logic remain the same; they will use ws when connected
+
+    $('#previous').click(function(e) {
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({'type': 'messagesbefore', 'id': firstId}));
+        e.preventDefault();
+        return false;
+    });
+
+    // Handlers that depend on ws are safe; UI is blocked by modal until username is set
+
+    // onmessage handler
+    // Attach after connection; but safe to set now and check ws existence in send actions
+
+    // We keep the original onmessage setup below
+
+    // The rest of the original code below
+
+
+    // Existing event handlers and logic
+
+    // Delegated UI Handlers
+
+    $('#username').on('click', function(e) { 
+        $('#username').hide(); 
+        $('#usernameinput').val($('#username').text()).show().focus(); 
+        e.preventDefault(); 
+        return false; 
+    });
+
+    $('#writing').on('click', function(e) {             // trick for touch devices: when phone keyboard opens, we won't be scrolled-end anymore, so force it
+        if (is_scrolled_end())
+            setTimeout(function() { scroll_end(); }, 200);
+    });
+
+    // Send button functionality
+    function sendMessage() {
+        var message = $('#writing').val().trim();
+        if (message !== '' && ws && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: 'message', username: $('#username').text(), message: message }));
+            $('#writing').val('');
+            updateSendButton();
+        }
+    }
+
+    // Update send button state
+    function updateSendButton() {
+        var isEmpty = $('#writing').val().trim() === '';
+        $('#send-button').prop('disabled', isEmpty);
+    }
+
+    // Send button click handler
+    $('#send-button').click(function(e) {
+        e.preventDefault();
+        sendMessage();
+        $('#writing').focus();
+    });
+
+    // Input validation and auto-resize
+    $('#writing').on('input', function() {
+        updateSendButton();
+        // Auto-resize textarea
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight, 128) + 'px';
+    });
+
+    $('#writing').keydown(function(e) {
+        if (e.keyCode == 13 && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+        else if (e.keyCode == 9) {                   // see http://stackoverflow.com/a/40319943/1422096
+            var input = document.getElementById('writing');
+            var patt = /\b@?(\S+)$/;
+            e.preventDefault();
+            var start = input.selectionStart;
+            var seg = input.value.slice(0, start);
+            var match = (seg.match(patt) || [])[0];
+            if (!match) { return; }
+            var idxUser = users.findIndex(function (x) { return x.startsWith(match); });
+            if (idxUser < 0) { return; }
+            var replace = users[users[idxUser] === match ? (idxUser + 1) % users.length : idxUser];
+            var newSeg = seg.replace(patt, replace);
+            input.value = newSeg + input.value.slice(start);
+            input.setSelectionRange(newSeg.length, newSeg.length);
+        }
+        else if (e.keyCode == 33 || e.keyCode == 34) {   // alows to scroll with PAGE UP / DOWN even if textarea has focus
+            $('#writing').blur();
+            setTimeout(function() { $('#writing').focus(); }, 10);
+        }
+    });
+
+    $('#usernameinput').on('blur', function(e) {
+        var usr =  $('#usernameinput').val();
+        usr = usr.replace(/[:\s]/g, '');
+        if (usr === '')
+            usr = randomname;
+        $('#username').text(usr);
+        setStoredUsername(usr);
+        $('#usernameinput').hide();
+        $('#username').show();
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ "type" : "username", "username" : usr }));
+        e.preventDefault();
+    });
+
+    $('#usernameinput').keydown(function(e) {
+        if (e.keyCode == 13) {
+            $('#usernameinput').blur();
+        }
+        if (e.keyCode == 27) {
+            $('#usernameinput').val($('#username').text()).hide();
+            $('#username').show();
+            e.preventDefault();
+            return false;
+        }
+    });
+
+
+    // Delete account confirmation flow
+    function showDeleteConfirm(){
+        var $overlay = $('#delete-confirm');
+        $overlay.removeClass('hidden').addClass('show');
+        $('body > *:not(#delete-confirm)').addClass('opaque');
+    }
+    function hideDeleteConfirm(){
+        var $overlay = $('#delete-confirm');
+        $overlay.addClass('hidden').removeClass('show');
+        $('body > *:not(#delete-confirm)').removeClass('opaque');
+    }
+    $('#forget-me-btn').on('click', function(e){ e.preventDefault(); showDeleteConfirm(); });
+    $('#delete-cancel').on('click', function(e){ e.preventDefault(); hideDeleteConfirm(); });
+    $('#delete-confirm-btn').on('click', function(e){
+        e.preventDefault();
+        if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'forget_me' })); }
+        try { localStorage.removeItem('username'); } catch(err){}
+        setStoredUsername('');
+        __logoutRequested = true;
+        try { if (ws) ws.close(); } catch(err){}
+        hideDeleteConfirm();
+        showFirstLoginModal();
+    });
+
+    // Delegated handlers for invites and users
+    $('#right').on('click', '.invite-user-btn', function() {
+        var toUser = $(this).data('user');
+        if (!toUser) return;
+        if (ws && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: 'chess_invite', to: toUser }));
+            flashStatus('Invite sent to ' + toUser);
+        }
+        var row = $(this).closest('.user-row');
+        row.find('.link-sent').remove();
+        var msg = $('<span class="link-sent">link sent</span>');
+        row.append(msg);
+        setTimeout(function(){ msg.fadeOut(400, function(){ $(this).remove(); }); }, 3000);
+    });
+    $('#invites').on('click', '.invite-accept', function() {
+        var fromUser = $(this).closest('.invite-item').data('from');
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'chess_invite_accept', from: fromUser }));
+        $(this).closest('.invite-item').remove();
+    });
+    $('#invites').on('click', '.invite-decline', function() {
+        $(this).closest('.invite-item').remove();
+    });
+
+    // Sidebar toggle (mobile)
+    $('#sidebar-toggle').on('click', function(){ $('#right').toggleClass('open'); });
+
+    // Chess modal controls
+    $('#chess-close').on('click', function(){
+        $('#chess-modal').addClass('hidden');
+        if (stockfishGame) {
+            stockfishGame = null;
+            chessGame = null;
+        } else if (chessGame && !chessGame.over) {
+            showRejoinPrompt();
+            try { localStorage.setItem('active_game', JSON.stringify({ id: chessGame.id, white: chessGame.white, black: chessGame.black })); } catch(e){}
+        }
+    });
+    $('#chess-confirm-move').on('click', function(){
+        if (!pendingUserMove) return;
+        var m = pendingUserMove; clearPendingMove();
+        sendMove(m.from, m.to, m.promotion);
+    });
+
+    // Keyboard: Enter confirms staged move (unless typing in inputs)
+    $(document).on('keydown.chessconfirm', function(e){
+        // ignore when focus is in chat input or any text input
+        var active = document.activeElement;
+        if ($(active).is('textarea, input') || $(active).closest('#promotion-overlay').length) return;
+        if (!$('#chess-modal').length || $('#chess-modal').hasClass('hidden')) return;
+
+        if (e.key === 'Enter' && !e.shiftKey) {
+            if (pendingUserMove && !$('#chess-confirm-move').prop('disabled')) {
+                e.preventDefault();
+                $('#chess-confirm-move').trigger('click');
+            }
+            return;
+        }
+
+        // Cancel all premoves on Left Arrow or Backspace
+        if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
+            e.preventDefault();
+            clearAllPremoves();
+            return;
+        }
+    });
+    $('#chess-resign').on('click', function(){
+        if (stockfishGame) {
+            stockfishGame.over = true;
+            $('#chess-modal').addClass('hidden');
+            stockfishGame = null;
+            chessGame = null;
+        } else if (chessGame && ws && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: 'chess_resign', game_id: chessGame.id }));
+        }
+    });
+
+
+    $('#chess-board')
+        .on('click', '.chess-square', onSquareClick)
+        .on('dragstart', '.chess-piece', onPieceDragStart)
+        .on('dragend', '.chess-piece', onPieceDragEnd)
+        .on('dragover', '.chess-square', onSquareDragOver)
+        .on('dragleave', '.chess-square', onSquareDragLeave)
+        .on('drop', '.chess-square', onSquareDrop);
+    $('#promotion-options').on('click', '.promotion-choice', onPromotionChoice);
+    $('#promotion-cancel').on('click', function(){ hidePromotionDialog(); });
+
+    // history controls
+    $('#chess-prev').on('click', function(){
+        if (!chessGame || !chessGame.moveHistory) return;
+        var idx = chessGame.historyIndex || 0;
+        if (idx <= 0) return;
+        chessGame.historyIndex = idx - 1;
+        var entry = chessGame.moveHistory[chessGame.historyIndex];
+        chessGame.fen = entry.fen;
+        renderBoard();
+        updateChessStatus();
+        updateHistoryControls();
+    });
+    $('#chess-next').on('click', function(){
+        if (!chessGame || !chessGame.moveHistory) return;
+        var idx = chessGame.historyIndex || 0;
+        var last = chessGame.moveHistory.length - 1;
+        if (idx >= last) return;
+        chessGame.historyIndex = idx + 1;
+        var entry = chessGame.moveHistory[chessGame.historyIndex];
+        chessGame.fen = entry.fen;
+        renderBoard();
+        updateChessStatus();
+        updateHistoryControls();
+    });
+
+    function updateHistoryControls(){
+        if (!chessGame || !chessGame.moveHistory) return;
+        var idx = chessGame.historyIndex || 0;
+        var last = chessGame.moveHistory.length - 1;
+        $('#chess-prev').prop('disabled', idx <= 0);
+        $('#chess-next').prop('disabled', idx >= last);
+        // when viewing not-latest, block making moves
+        if (idx < last) {
+            // show visual hint
+            $('#chess-status').text('Viewing move ' + idx + ' of ' + last + ' (use arrows to return)');
+        } else {
+            updateChessStatus();
+        }
+    }
+    // expose to global so other non-closure code can call it
+    try { window.updateHistoryControls = updateHistoryControls; } catch(e){}
+
+    // Rejoin button handler (delegated)
+    $('#invites').on('click', '#rejoin-game', function(){
+        if (chessGame && !chessGame.over) {
+            $('#chess-modal').removeClass('hidden');
+            __chessUnread = 0; __updateTitleBadge();
+            renderBoard();
+            updateChessStatus();
+        }
+    });
+
+    function renderUserLists() {
+        var me = $('#username').text();
+        var onlineHtml = users.map(function(u){
+            if (u === me) return '<div class="user-row"><span>' + u + '</span></div>';
+            return '<div class="user-row"><span>' + u + '</span><button class="invite-user-btn" data-user="' + u + '">Invite</button></div>';
+        }).join('');
+        $('#connected').html(onlineHtml);
+    }
+
+    function addInvite(fromUser) {
+        var item = $('<div class="invite-item" />').attr('data-from', fromUser).text('Invite from ' + fromUser);
+        var actions = $('<span class="invite-actions" />');
+        actions.append('<button class="invite-btn invite-accept">Accept</button>');
+        actions.append('<button class="invite-btn invite-decline">Decline</button>');
+        item.append(actions);
+        $('#invites').append(item);
+    }
+
+    function showRejoinPrompt() {
+        if (!$('#invites #rejoin-game').length) {
+            var wrap = $('<div class="user-row" id="rejoin-wrapper" />');
+            var btn = $('<button class="invite-user-btn" id="rejoin-game">game in progress</button>');
+            wrap.append(btn);
+            $('#invites').append(wrap);
+        }
+    }
+
+    function hideRejoinPrompt() {
+        $('#rejoin-wrapper').remove();
+    }
+
+    function startChessGame(data) {
+        __chessUnread = 0; __updateTitleBadge();
+        var me = $('#username').text();
+        chessGame = {
+            id: data['game_id'],
+            white: data['white'],
+            black: data['black'],
+            color: (data['white'] === me) ? 'white' : 'black',
+            fen: data['fen'],
+            turn: data['turn'],
+            lastMove: null,
+            over: false,
+            moveHistory: [{ fen: data['fen'], from: null, to: null }],
+            historyIndex: 0
+        };
+        hideRejoinPrompt();
+        $('#chess-white').text(chessGame.white);
+        $('#chess-black').text(chessGame.black);
+        $('#chess-status').text('Your color: ' + chessGame.color);
+        pendingUserMove = null; premoveQueue = []; updateConfirmButton();
+        renderBoard();
+        updateHistoryControls && updateHistoryControls();
+        $('#chess-modal').removeClass('hidden');
+    }
+
+    // WebSocket message handler
+    function handleWsMessage(e) { 
+        lastPong = Date.now();
+        if (typeof e['data'] === 'string' && e['data'].slice(0,2) === 'id') {
+            var serverlastid = e['data'].slice(2);
+            if (serverlastid != lastId) { // some messages were lost
+                if (ws && ws.readyState === 1) ws.send(JSON.stringify({'type': 'messagesafter', 'id': lastId}));
+            }
+            return;
+        }
+        var data;
+        try { data = JSON.parse(e['data']); } catch(_) { return; }
+        if (data['type'] === 'message') {
+            if (data['id'] > lastId + 1) {  // some messages were lost
+                if (ws && ws.readyState === 1) ws.send(JSON.stringify({'type': 'messagesafter', 'id': lastId}));
+                return;
+            }
+            lastId = data['id'];
+            var isscrolledend = is_scrolled_end();
+            var isOwnMessage = data['username'] === $('#username').text();
+            var bubbleClass = isOwnMessage ? 'own' : 'other';
+            var messageHtml = '<div class="message-bubble ' + bubbleClass + '">' +
+                '<div class="message-username">' + data['username'] + '</div>' +
+                '<div class="message-content">' +
+                    '<div class="message-timestamp">' + timeConverter(data['datetime']) + '</div>' +
+                    add_urls(data['message']) +
+                '</div>' +
+                '</div>';
+            $('#main').append(messageHtml);
+            if (isscrolledend)
+                scroll_end();
+            if (data['username'] !== $('#username').text() && data['username'] !== displayeduser && $('#notificationswitch').text() === 'on') {
+                playNotificationSound();
+            }
+            if (document.hidden && data['username'] !== $('#username').text()) {
+                __unread += 1; __updateTitleBadge();
+            }
+        }
+        else if (data['type'] === 'messages') {
+            var newmessages = document.createDocumentFragment();
+            var messagelist = data['messages'];
+            for (var i = 0; i < messagelist.length; i++) {
+                var msg = JSON.parse(messagelist[i]);
+                if (data['before'] != 1 && msg['id'] <= lastId)       // message already added 
+                    continue;
+                var isOwnMessage = msg['username'] === $('#username').text();
+                var bubbleClass = isOwnMessage ? 'own' : 'other';
+                var messageHtml = '<div class="message-bubble ' + bubbleClass + '">' +
+                    '<div class="message-username">' + msg['username'] + '</div>' +
+                    '<div class="message-content">' +
+                        '<div class="message-timestamp">' + timeConverter(msg['datetime']) + '</div>' +
+                        add_urls(msg['message']) +
+                    '</div>' +
+                    '</div>';
+                $(newmessages).append(messageHtml);
+                firstId = Math.min(firstId, msg['id'])
+                lastId = Math.max(lastId, msg['id']);
+            }
+            if (data['before'] == 1)
+                $('#main').prepend(newmessages); 
+            else
+                $('#main').append(newmessages);
+            if (firstId > 0 && firstId != Infinity)
+                $('#previous').removeClass('hidden');
+            else
+                $('#previous').addClass('hidden');
+            if (data['before'] == 1)
+                scroll_top();
+            else
+                scroll_end();
+        }
+        else if (data['type'] === 'userlist') {
+            users = data['connected'];
+            offlineUsers = data['offline'] || [];
+            renderUserLists();
+        }
+        else if (data['type'] === 'chess_invite') {
+            addInvite(data['from']);
+            if (document.hidden || data['offline']) { __chessUnread += 1; __updateTitleBadge(); }
+        }
+        else if (data['type'] === 'chess_resume') {
+            var me = $('#username').text();
+            chessGame = {
+                id: data['game_id'],
+                white: data['white'],
+                black: data['black'],
+                color: (data['white'] === me) ? 'white' : 'black',
+                fen: data['fen'],
+                turn: data['turn'],
+                lastMove: null,
+                over: false
+            };
+            try { localStorage.setItem('active_game', JSON.stringify({ id: chessGame.id, white: chessGame.white, black: chessGame.black })); } catch(e){}
+            $('#chess-white').text(chessGame.white);
+            $('#chess-black').text(chessGame.black);
+            pendingUserMove = null; premoveQueue = []; updateConfirmButton();
+            showRejoinPrompt();
+        }
+        else if (data['type'] === 'chess_start') {
+            try { localStorage.setItem('active_game', JSON.stringify({ id: data['game_id'], white: data['white'], black: data['black'] })); } catch(e){}
+            startChessGame(data);
+        }
+        else if (data['type'] === 'chess_move') {
+            if (chessGame && chessGame.id === data['game_id']) {
+                chessGame.fen = data['fen'];
+                chessGame.turn = data['turn'];
+                chessGame.inCheck = !!data['check'];
+                chessGame.lastMove = { from: data['from'], to: data['to'] };
+                // push history
+                chessGame.moveHistory = chessGame.moveHistory || [];
+                chessGame.moveHistory.push({ fen: data['fen'], from: data['from'], to: data['to'] });
+                chessGame.historyIndex = chessGame.moveHistory.length - 1;
+                renderBoard();
+                updateChessStatus();
+                updateHistoryControls && updateHistoryControls();
+                clearPendingMove();
+                tryPlayPremoves();
+                if (document.hidden && chessGame.turn === chessGame.color) { __chessUnread += 1; __updateTitleBadge(); }
+            }
+        }
+        else if (data['type'] === 'chess_over') {
+            try { localStorage.removeItem('active_game'); } catch(e){}
+            if (chessGame && chessGame.id === data['game_id']) {
+                chessGame.over = true;
+                $('#chess-status').text('Game over: ' + data['result'] + ' (' + data['reason'] + ')');
+                hideRejoinPrompt();
+            }
+        }
+        else if (data['type'] === 'chess_illegal') {
+            flashStatus('Illegal move');
+        }
+        else if (data['type'] === 'chess_error') {
+            flashStatus(data['message'] || 'Error');
+        }
+        else if (data['type'] === 'username') {  // server asks to (re)send username
+            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ "type" : "username", "username" : $('#username').text() }));
+        }
+        else if (data['type'] === 'usernameunavailable') {
+            $('#username').text(data['username']);
+            setStoredUsername($('#username').text());
+            popup_message('Your username has been changed because the one you entered is reserved.', true, false);
+        }
+        else if (data['type'] === 'flood') {
+            popup_message('Please do not flood this chat.', false, false);
+            ws.onclose = undefined;
+            clearInterval(loop);
+            ws.close();
+        }
+        else if (data['type'] === 'displayeduser') {
+            displayeduser = data['username'];
+        }
+    }
+
+    // Attach onmessage when connection is established
+    var _origOpen = connectWS;
+    var __connectCalled = false;
+    connectWS = function(){
+        if (__connectCalled) return; __connectCalled = true; _origOpen();
+        if (ws) ws.onmessage = handleWsMessage;
+    };
+}
+
+$(document).ready(ready);
+
+</script>
+<script>
+// Global handlers to suppress/handle external iframe evaluation timeouts (e.g. from builder.io CDN)
+window.addEventListener('unhandledrejection', function(ev) {
+  try {
+    var reason = ev && ev.reason ? ev.reason : ev;
+    var msg = (reason && reason.message) ? reason.message : String(reason);
+    if (msg && (msg.indexOf('IFrame evaluation timeout') !== -1 || msg.indexOf('cdn.builder.io') !== -1 || msg.indexOf('IFrame evaluation') !== -1)) {
+      // Non-fatal external iframe timeout from third-party script — log and prevent uncaught rejection
+      console.warn('Suppressed external iframe error:', msg, reason);
+      ev.preventDefault && ev.preventDefault();
+      return;
+    }
+  } catch (e) { /* ignore */ }
+});
+
+window.addEventListener('error', function(ev) {
+  try {
+    var msg = ev && ev.message ? ev.message : '';
+    if (msg && (msg.indexOf('IFrame evaluation timeout') !== -1 || msg.indexOf('cdn.builder.io') !== -1 || msg.indexOf('IFrame evaluation') !== -1)) {
+      // Log and swallow to avoid noisy uncaught errors originating from injected third-party iframes
+      console.warn('Suppressed external iframe error (window.error):', msg, ev.error || ev);
+      ev.stopImmediatePropagation && ev.stopImmediatePropagation();
+      return true;
+    }
+  } catch (e) { /* ignore */ }
+});
+</script>
+</body>
+</html>
